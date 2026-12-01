@@ -39,6 +39,7 @@ import type {
 } from '@/types/domain';
 import type { ID, Paisa } from '@/types/common';
 import { nowISO } from '@/utils/date';
+import { modifierTotal } from '@/utils/modifier';
 
 export interface ReceiptEditInput {
   orderId: ID;
@@ -58,14 +59,16 @@ export interface ReceiptEditResult {
 export class ReceiptEditError extends Error {}
 
 function perUnitGross(item: OrderItemRecord): Paisa {
+  // Modifier totals are stored per line (portion price × portions × units);
+  // older rows without the snapshot fall back to the selections themselves.
   const toppings =
     typeof item.toppingTotal === 'number'
       ? item.toppingTotal / Math.max(1, item.quantity)
-      : (item.toppings ?? []).reduce((sum, entry) => sum + entry.price, 0);
+      : (item.toppings ?? []).reduce((sum, entry) => sum + modifierTotal(entry), 0);
   const addOns =
     typeof item.addOnTotal === 'number'
       ? item.addOnTotal / Math.max(1, item.quantity)
-      : (item.addOns ?? []).reduce((sum, entry) => sum + entry.price, 0);
+      : (item.addOns ?? []).reduce((sum, entry) => sum + modifierTotal(entry), 0);
   return Math.max(0, item.unitPrice) + Math.max(0, toppings) + Math.max(0, addOns);
 }
 

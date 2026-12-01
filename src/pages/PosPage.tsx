@@ -343,6 +343,8 @@ export default function PosPage() {
               onComplete={(input) => void handleComplete(input)}
               onUpdateToppings={cart.updateLineToppings}
               onUpdateAddOns={cart.updateLineAddOns}
+              onSetToppingQuantity={cart.setToppingQuantity}
+              onSetAddOnQuantity={cart.setAddOnQuantity}
             />
           </div>
         </div>

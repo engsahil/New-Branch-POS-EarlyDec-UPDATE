@@ -16,6 +16,7 @@ import type {
 import type { OrderItemRecord, ReceiptAuditRecord } from '@/types/domain';
 import { formatMoney } from '@/utils/currency';
 import { formatDateTime } from '@/utils/date';
+import { modifierSummaryLabel } from '@/utils/modifier';
 import styles from './OrderReceiptDialog.module.css';
 
 export interface OrderReceiptDialogProps {
@@ -217,7 +218,7 @@ export function OrderReceiptDialog({
                   <span className={styles.editName}>
                     {item.name}
                     {item.sizeLabel ? ` (${item.sizeLabel})` : ''}
-                    {[...(item.toppings ?? []), ...(item.addOns ?? [])].length > 0 ? ` — ${[...(item.toppings ?? []), ...(item.addOns ?? [])].map((entry) => entry.name).join(', ')}` : ''}
+                    {[...(item.toppings ?? []), ...(item.addOns ?? [])].length > 0 ? ` — ${[...(item.toppings ?? []), ...(item.addOns ?? [])].map(modifierSummaryLabel).join(', ')}` : ''}
                     {item.dealId ? (
                       <span className={styles.lockedTag}>Deal · locked</span>
                     ) : null}

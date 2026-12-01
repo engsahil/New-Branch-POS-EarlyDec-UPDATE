@@ -43,6 +43,7 @@ import type {
 } from '@/types/domain';
 import type { ID, Paisa } from '@/types/common';
 import { compareOrderSequence } from '@/utils/pagination';
+import { modifierTotal, modifierQuantity } from '@/utils/modifier';
 import { createId } from '@/utils/id';
 import { nowISO } from '@/utils/date';
 import {
@@ -108,12 +109,14 @@ export function dealLineKey(dealId: ID): string {
   return `deal::${dealId}`;
 }
 
+// A selected option is priced per portion; modifierTotal multiplies by the
+// selected quantity (one portion for selections saved before quantities).
 function sumToppings(toppings: SelectedTopping[]): Paisa {
-  return toppings.reduce((s, t) => s + (isFiniteNumber(t.price) ? Math.max(0, t.price) : 0), 0);
+  return toppings.reduce((s, t) => s + modifierTotal(t), 0);
 }
 
 function sumAddOns(addOns: SelectedAddOn[]): Paisa {
-  return addOns.reduce((s, a) => s + (isFiniteNumber(a.price) ? Math.max(0, a.price) : 0), 0);
+  return addOns.reduce((s, a) => s + modifierTotal(a), 0);
 }
 
 export function lineUnitTotal(line: CartLine): Paisa {
@@ -270,11 +273,11 @@ async function validateModifiers(lines: CartLine[]): Promise<CartLine[]> {
   return lines.map((line) => {
     const resolveToppings = line.toppings.map((selected) => {
       const entry = resolveModifier(selected, toppings, line.menuItemId, 'Topping');
-      return { modifierId: entry.id, name: entry.name, price: entry.price, costPrice: entry.costPrice ?? null };
+      return { modifierId: entry.id, name: entry.name, price: entry.price, costPrice: entry.costPrice ?? null, quantity: modifierQuantity(selected) };
     });
     const resolveAddOns = line.addOns.map((selected) => {
       const entry = resolveModifier(selected, addOns, line.menuItemId, 'Add-on');
-      return { modifierId: entry.id, name: entry.name, price: entry.price, costPrice: entry.costPrice ?? null };
+      return { modifierId: entry.id, name: entry.name, price: entry.price, costPrice: entry.costPrice ?? null, quantity: modifierQuantity(selected) };
     });
     for (const entries of [resolveToppings, resolveAddOns]) {
       if (new Set(entries.map((entry) => entry.modifierId)).size !== entries.length) {
@@ -312,7 +315,7 @@ async function portionCost(line: CartLine): Promise<Paisa | null> {
   }
   const modifiers = [...line.toppings, ...line.addOns];
   if (base === null || modifiers.some((entry) => entry.costPrice == null)) return null;
-  return base + modifiers.reduce((sum, entry) => sum + entry.costPrice!, 0);
+  return base + modifiers.reduce((sum, entry) => sum + entry.costPrice! * modifierQuantity(entry), 0);
 }
 
 export interface CompleteOrderInput {
@@ -370,10 +373,12 @@ export const orderService = {
       toppings: (line.toppings ?? []).map((t) => ({
         name: assertText(t.name, 'Topping name', { max: 80 }),
         price: assertPaisa(t.price, `Topping "${t.name}" price`),
+        quantity: modifierQuantity(t),
       })),
       addOns: (line.addOns ?? []).map((a) => ({
         name: assertText(a.name, 'Add-on name', { max: 80 }),
         price: assertPaisa(a.price, `Add-on "${a.name}" price`),
+        quantity: modifierQuantity(a),
       })),
     }));
 

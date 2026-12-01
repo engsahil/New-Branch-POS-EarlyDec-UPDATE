@@ -1,5 +1,20 @@
 # Changelog
 
+## 7.1.1 — add-on & topping quantities
+
+### Fixed
+- Every selected add-on and topping now has its own compact − / quantity / +
+  control in the existing POS customization panel, so the same option can be
+  added more than once (e.g. Sauce A ×2, ×3) on a single item. Repeated
+  selection updates one entry instead of being impossible; minus at one
+  removes the selection and zero is shown for unselected options.
+- Split items keep independent option quantities: a change applies to exactly
+  one unit, and the other split unit is never modified.
+- Option prices are multiplied by the selected quantity in line totals, tax,
+  saved order items, receipts, kitchen tickets, portion cost and audited
+  receipt corrections. Selections saved without a quantity still read and
+  price as one portion, so existing orders and backups are unchanged.
+
 ## 6.1.0 — focused UI update (source package)
 
 ### Fixed
