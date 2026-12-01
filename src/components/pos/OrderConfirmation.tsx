@@ -6,6 +6,7 @@ import type { CompletedOrder } from '@/services/orderService';
 import { receiptService, type KitchenReceiptModel, type ReceiptModel } from '@/services/receiptService';
 import { formatMoney } from '@/utils/currency';
 import { formatTime } from '@/utils/date';
+import { modifierSummaryLabel } from '@/utils/modifier';
 import styles from './OrderConfirmation.module.css';
 
 export interface OrderConfirmationProps {
@@ -80,8 +81,8 @@ export function OrderConfirmation({
               <span className={styles.itemName}>
                 {item.quantity} x {item.name}
                 {item.sizeLabel ? ` (${item.sizeLabel})` : ''}
-                {item.toppings?.length ? ` + ${item.toppings.map((t) => t.name).join(', ')}` : ''}
-                {item.addOns?.length ? ` + ${item.addOns.map((a) => a.name).join(', ')}` : ''}
+                {item.toppings?.length ? ` + ${item.toppings.map(modifierSummaryLabel).join(', ')}` : ''}
+                {item.addOns?.length ? ` + ${item.addOns.map(modifierSummaryLabel).join(', ')}` : ''}
               </span>
               <span className={styles.itemTotal}>
                 {formatMoney(item.lineTotal)}

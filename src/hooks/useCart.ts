@@ -19,6 +19,7 @@ import {
 import type { ID, Paisa } from '@/types/common';
 import { createId } from '@/utils/id';
 import type { SelectedAddOn, SelectedTopping } from '@/types/domain';
+import { setModifierQuantity } from '@/utils/modifier';
 
 export interface UseCartResult {
   lines: CartLine[];
@@ -44,6 +45,21 @@ export interface UseCartResult {
   splitLine: (key: string) => void;
   updateLineToppings: (key: string, toppings: SelectedTopping[]) => void;
   updateLineAddOns: (key: string, addOns: SelectedAddOn[]) => void;
+  /**
+   * Set how many portions of one add-on/topping go on this line. Zero removes
+   * the selection. The change still applies to exactly one unit of a grouped
+   * line, so other split units are never touched.
+   */
+  setToppingQuantity: (
+    key: string,
+    ref: { id: ID; name: string; price: Paisa },
+    quantity: number,
+  ) => void;
+  setAddOnQuantity: (
+    key: string,
+    ref: { id: ID; name: string; price: Paisa },
+    quantity: number,
+  ) => void;
   clear: () => void;
 }
 
@@ -222,6 +238,34 @@ export function useCart(): UseCartResult {
     setLines((prev) => updateOneCartUnit(prev, key, newKey, { addOns }));
   }, []);
 
+  const setToppingQuantity = useCallback<UseCartResult['setToppingQuantity']>(
+    (key, ref, quantity) => {
+      const newKey = `${key}::${createId()}`;
+      setLines((prev) => {
+        const line = prev.find((item) => item.key === key);
+        if (!line) return prev;
+        const toppings = setModifierQuantity(line.toppings, ref, quantity);
+        if (toppings === line.toppings) return prev;
+        return updateOneCartUnit(prev, key, newKey, { toppings });
+      });
+    },
+    [],
+  );
+
+  const setAddOnQuantity = useCallback<UseCartResult['setAddOnQuantity']>(
+    (key, ref, quantity) => {
+      const newKey = `${key}::${createId()}`;
+      setLines((prev) => {
+        const line = prev.find((item) => item.key === key);
+        if (!line) return prev;
+        const addOns = setModifierQuantity(line.addOns, ref, quantity);
+        if (addOns === line.addOns) return prev;
+        return updateOneCartUnit(prev, key, newKey, { addOns });
+      });
+    },
+    [],
+  );
+
   const clear = useCallback(() => setLines([]), []);
 
   const totals = useMemo(
@@ -244,6 +288,8 @@ export function useCart(): UseCartResult {
     splitLine,
     updateLineToppings,
     updateLineAddOns,
+    setToppingQuantity,
+    setAddOnQuantity,
     clear,
   };
 }

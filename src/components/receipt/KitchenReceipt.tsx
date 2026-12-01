@@ -1,5 +1,6 @@
 import type { KitchenReceiptModel, ReceiptWidth } from '@/services/receiptService';
 import { receiptOrderTypeLabel, receiptStatusLabel } from '@/utils/receipt';
+import { modifierQuantity } from '@/utils/modifier';
 import styles from './Receipt.module.css';
 
 export interface KitchenReceiptProps {
@@ -62,14 +63,14 @@ export function KitchenReceipt({ model, width }: KitchenReceiptProps) {
             {line.toppings.length > 0 ? (
               <ul className={styles.kitchenModifiers}>
                 {line.toppings.map((topping, index) => (
-                  <li key={`topping-${index}`}>Topping: {topping.name} x{line.quantity}</li>
+                  <li key={`topping-${index}`}>Topping: {topping.name} x{modifierQuantity(topping) * line.quantity}</li>
                 ))}
               </ul>
             ) : null}
             {line.addOns.length > 0 ? (
               <ul className={styles.kitchenModifiers}>
                 {line.addOns.map((addOn, index) => (
-                  <li key={`addon-${index}`}>Add-on: {addOn.name} x{line.quantity}</li>
+                  <li key={`addon-${index}`}>Add-on: {addOn.name} x{modifierQuantity(addOn) * line.quantity}</li>
                 ))}
               </ul>
             ) : null}

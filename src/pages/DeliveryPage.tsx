@@ -23,6 +23,7 @@ import type { DeliveryRider, DeliveryStatus, OrderRecord } from '@/types/domain'
 import { formatMoney } from '@/utils/currency';
 import { formatDate, formatDateTime, formatTime } from '@/utils/date';
 import { formatPaymentMethod } from '@/utils/payment';
+import { modifierSummaryLabel } from '@/utils/modifier';
 import styles from './DeliveryPage.module.css';
 
 function localDateKey(value: string | Date): string {
@@ -616,8 +617,8 @@ function DeliveryDetailView({
                 <li key={item.id}>
                   <span>
                     <strong>{item.quantity} × {item.name}{item.sizeLabel ? ` (${item.sizeLabel})` : ''}</strong>
-                    {item.toppings?.length ? <small>{item.toppings.map((entry) => entry.name).join(', ')}</small> : null}
-                    {item.addOns?.length ? <small>{item.addOns.map((entry) => entry.name).join(', ')}</small> : null}
+                    {item.toppings?.length ? <small>{item.toppings.map(modifierSummaryLabel).join(', ')}</small> : null}
+                    {item.addOns?.length ? <small>{item.addOns.map(modifierSummaryLabel).join(', ')}</small> : null}
                     {item.note ? <small>Note: {item.note}</small> : null}
                   </span>
                   <strong>{formatMoney(item.lineTotal)}</strong>

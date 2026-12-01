@@ -10,6 +10,7 @@
 import type { KitchenReceiptModel, ReceiptModel, ReceiptWidth } from './receiptService';
 import { receiptOrderTypeLabel, receiptModifierLabel, receiptStatusLabel } from '@/utils/receipt';
 import { formatMoney } from '@/utils/currency';
+import { modifierQuantity } from '@/utils/modifier';
 import { formatPaymentMethod } from '@/utils/payment';
 
 export const COLUMNS: Record<ReceiptWidth, number> = {
@@ -312,10 +313,10 @@ function kitchenTextLines(model: KitchenReceiptModel, width: number): string[] {
     out.push(`${prefix}${labelLines[0] ?? ''}`);
     for (const line of labelLines.slice(1)) out.push(`  ${line}`);
     for (const topping of item.toppings) {
-      for (const line of wrapText(`  Topping: ${topping.name} x${item.quantity}`, width)) out.push(line);
+      for (const line of wrapText(`  Topping: ${topping.name} x${modifierQuantity(topping) * item.quantity}`, width)) out.push(line);
     }
     for (const addOn of item.addOns) {
-      for (const line of wrapText(`  Add-on: ${addOn.name} x${item.quantity}`, width)) out.push(line);
+      for (const line of wrapText(`  Add-on: ${addOn.name} x${modifierQuantity(addOn) * item.quantity}`, width)) out.push(line);
     }
     for (const content of item.dealContents) {
       for (const line of wrapText(`  - ${content}`, width)) out.push(line);
@@ -649,10 +650,10 @@ function encodeKitchen(model: KitchenReceiptModel, width: ReceiptWidth): Uint8Ar
     push(CMD.BOLD_OFF);
 
     for (const topping of item.toppings) {
-      wrapText(`  Topping: ${topping.name}`, cols).forEach(line);
+      wrapText(`  Topping: ${topping.name}${modifierQuantity(topping) > 1 ? ` x${modifierQuantity(topping) * item.quantity}` : ''}`, cols).forEach(line);
     }
     for (const addOn of item.addOns) {
-      wrapText(`  Add-on: ${addOn.name}`, cols).forEach(line);
+      wrapText(`  Add-on: ${addOn.name}${modifierQuantity(addOn) > 1 ? ` x${modifierQuantity(addOn) * item.quantity}` : ''}`, cols).forEach(line);
     }
     for (const content of item.dealContents) {
       wrapText(`  - ${content}`, cols).forEach(line);

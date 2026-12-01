@@ -26,6 +26,7 @@ import type {
   SelectedTopping,
 } from '@/types/domain';
 import type { ID, Paisa } from '@/types/common';
+import { modifierTotal } from '@/utils/modifier';
 
 export { receiptOrderTypeLabel } from '@/utils/receipt';
 
@@ -239,8 +240,12 @@ export const receiptService = {
         toppings: item.toppings ?? [],
         addOns: item.addOns ?? [],
         note: orNull(item.note),
-        toppingTotal: item.toppingTotal ?? 0,
-        addOnTotal: item.addOnTotal ?? 0,
+        toppingTotal:
+          item.toppingTotal ??
+          (item.toppings ?? []).reduce((sum, entry) => sum + modifierTotal(entry), 0) * item.quantity,
+        addOnTotal:
+          item.addOnTotal ??
+          (item.addOns ?? []).reduce((sum, entry) => sum + modifierTotal(entry), 0) * item.quantity,
       });
 
       savingsTotal += item.dealSavings ?? dealSavings;

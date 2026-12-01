@@ -356,20 +356,25 @@ export interface OrderRecord extends BaseEntity {
   stockDeductions?: Record<ID, number>;
 }
 
-export interface SelectedTopping {
+/**
+ * A chosen add-on or topping on one order unit.
+ *
+ * `price` is always the price of ONE portion; `quantity` is how many portions
+ * were chosen. It is optional so selections saved before per-option quantity
+ * existed still read exactly as they did then — one portion.
+ */
+export interface SelectedModifierBase {
   costPrice?: Paisa | null;
   /** Optional for receipts saved before stable modifier IDs were captured. */
   modifierId?: ID;
   name: string;
   price: Paisa;
+  /** Portions of this option on one unit. Absent means one. */
+  quantity?: number;
 }
 
-export interface SelectedAddOn {
-  costPrice?: Paisa | null;
-  modifierId?: ID;
-  name: string;
-  price: Paisa;
-}
+export type SelectedTopping = SelectedModifierBase;
+export type SelectedAddOn = SelectedModifierBase;
 
 export interface OrderItemRecord extends BaseEntity {
   orderId: ID;

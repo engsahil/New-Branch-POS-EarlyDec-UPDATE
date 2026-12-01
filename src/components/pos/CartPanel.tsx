@@ -15,6 +15,13 @@ import type { PaymentMethod, AddOnRecord, ToppingRecord } from '@/types/domain';
 import { useToppings } from '@/hooks/useToppings';
 import { useAddOns } from '@/hooks/useAddOns';
 import type { SelectedAddOn, SelectedTopping } from '@/types/domain';
+import {
+  findSelectedModifier,
+  MAX_MODIFIER_QUANTITY,
+  modifierQuantity,
+  modifierTotal,
+  setModifierQuantity,
+} from '@/utils/modifier';
 import styles from './CartPanel.module.css';
 
 export interface CartCompletionInput {
@@ -37,6 +44,17 @@ export interface CartPanelProps {
   onComplete: (input: CartCompletionInput) => void;
   onUpdateToppings: (key: string, toppings: SelectedTopping[]) => void;
   onUpdateAddOns: (key: string, addOns: SelectedAddOn[]) => void;
+  /** Set the portions of one selected option on this line (0 removes it). */
+  onSetToppingQuantity: (
+    key: string,
+    ref: { id: string; name: string; price: number },
+    quantity: number,
+  ) => void;
+  onSetAddOnQuantity: (
+    key: string,
+    ref: { id: string; name: string; price: number },
+    quantity: number,
+  ) => void;
 }
 
 export function CartPanel({
@@ -52,6 +70,8 @@ export function CartPanel({
   onComplete,
   onUpdateToppings,
   onUpdateAddOns,
+  onSetToppingQuantity,
+  onSetAddOnQuantity,
 }: CartPanelProps) {
   const empty = lines.length === 0;
   const { items: availableToppings } = useToppings(true);
@@ -136,20 +156,29 @@ export function CartPanel({
     return !record.menuItemIds?.length || Boolean(line.menuItemId && record.menuItemIds.includes(line.menuItemId));
   }
 
+  /*
+   * Checking an option adds one portion. It never removes an existing
+   * selection (the minus control does that), so a second click on the same
+   * option can only ever increase its quantity.
+   */
   function toggleTopping(line: CartLine, record: ToppingRecord) {
-    const exists = line.toppings.some((t) => t.modifierId === record.id || (!t.modifierId && t.name === record.name));
-    const next = exists
-      ? line.toppings.filter((t) => t.modifierId ? t.modifierId !== record.id : t.name !== record.name)
-      : [...line.toppings, { modifierId: record.id, name: record.name, price: record.price }];
-    onUpdateToppings(line.key, next);
+    if (findSelectedModifier(line.toppings, record)) return;
+    onUpdateToppings(line.key, setModifierQuantity(line.toppings, record, 1));
   }
 
   function toggleAddOn(line: CartLine, record: AddOnRecord) {
-    const exists = line.addOns.some((a) => a.modifierId === record.id || (!a.modifierId && a.name === record.name));
-    const next = exists
-      ? line.addOns.filter((a) => a.modifierId ? a.modifierId !== record.id : a.name !== record.name)
-      : [...line.addOns, { modifierId: record.id, name: record.name, price: record.price }];
-    onUpdateAddOns(line.key, next);
+    if (findSelectedModifier(line.addOns, record)) return;
+    onUpdateAddOns(line.key, setModifierQuantity(line.addOns, record, 1));
+  }
+
+  function changeModifierQuantity(
+    line: CartLine,
+    type: 'toppings' | 'addons',
+    record: AddOnRecord | ToppingRecord,
+    quantity: number,
+  ) {
+    if (type === 'toppings') onSetToppingQuantity(line.key, record, quantity);
+    else onSetAddOnQuantity(line.key, record, quantity);
   }
 
   return (
@@ -202,8 +231,8 @@ export function CartPanel({
                   </dl>
                   {modifiers.length ? <ul className={styles.modifierSummary} aria-label={`Selected options for ${instanceLabel}`}>
                     {modifiers.map((entry) => <li key={entry.key}>
-                      <span>{entry.name}<small>{entry.type}</small></span>
-                      <span>{entry.price ? `+${formatMoney(entry.price)}` : 'Free'}</span>
+                      <span>{entry.name}<small>{entry.type}{modifierQuantity(entry) > 1 ? ` · ×${modifierQuantity(entry)}` : ''}</small></span>
+                      <span>{modifierTotal(entry) ? `+${formatMoney(modifierTotal(entry))}` : 'Free'}</span>
                     </li>)}
                   </ul> : <p className={styles.noModifiers}>No add-ons or toppings selected</p>}
                   <div className={styles.lineControls}>
@@ -233,25 +262,47 @@ export function CartPanel({
                   {line.quantity > 1 ? <p className={styles.lineHint}>Selecting an option will customise one unit; the others remain unchanged.</p> : null}
                   {isExpanded ? <div className={styles.modifierPicker} id={`modifier-picker-${lineIndex}`}>
                     {(() => {
-                      const catalog = picker === 'toppings' ? availableToppings : availableAddOns;
+                      // The picker is open, so the type is never null here.
+                      const type: 'toppings' | 'addons' = picker === 'addons' ? 'addons' : 'toppings';
+                      const catalog = type === 'toppings' ? availableToppings : availableAddOns;
                       const choices = catalog.filter((record) => applicable(record, line));
-                      const selected = picker === 'toppings' ? line.toppings : line.addOns;
+                      const selected = type === 'toppings' ? line.toppings : line.addOns;
                       return <>
-                        <p className={styles.lineHint}>Changes apply to one unit.{line.kind === 'deal' ? ' Product-specific options belong to individual products.' : ''}</p>
-                        {choices.length === 0 ? <span className={styles.lineHint}>No applicable {picker === 'toppings' ? 'toppings' : 'add-ons'} configured. Manage these in Settings.</span> : choices.map((record) => {
-                          const checked = selected.some((entry) => entry.modifierId === record.id || (!entry.modifierId && entry.name === record.name));
-                          return <label key={record.id} className={styles.modifierChoice}>
-                            <input type="checkbox" checked={checked} onChange={() => picker === 'toppings' ? toggleTopping(line, record as ToppingRecord) : toggleAddOn(line, record as AddOnRecord)} />
-                            <span>{record.name}</span><span>{record.price ? `+${formatMoney(record.price)}` : 'Free'}</span>
-                          </label>;
-                        })}
+                        <p className={styles.lineHint}>Changes apply to one unit. Select an option once, then set how many with − and +.{line.kind === 'deal' ? ' Product-specific options belong to individual products.' : ''}</p>
+                        {choices.length === 0 ? <span className={styles.lineHint}>No applicable {type === 'toppings' ? 'toppings' : 'add-ons'} configured. Manage these in Settings.</span> : <ul className={styles.modifierChoices} aria-label={`Available ${type === 'toppings' ? 'toppings' : 'add-ons'} for ${instanceLabel}`}>
+                          {choices.map((record) => {
+                            const chosen = findSelectedModifier(selected, record);
+                            const quantity = chosen ? modifierQuantity(chosen) : 0;
+                            return <li key={record.id} className={styles.modifierOption}>
+                              <label className={styles.modifierChoice}>
+                                <input type="checkbox" checked={Boolean(chosen)} disabled={completing}
+                                  onChange={() => type === 'toppings' ? toggleTopping(line, record as ToppingRecord) : toggleAddOn(line, record as AddOnRecord)} />
+                                <span>{record.name}</span>
+                              </label>
+                              <span className={styles.modifierPrice}>{record.price ? `+${formatMoney(record.price)}` : 'Free'}</span>
+                              <div className={styles.modifierStepper} role="group" aria-label={`Quantity of ${record.name} for ${instanceLabel}`}>
+                                <button type="button" className={styles.modifierStep} disabled={completing || quantity < 1}
+                                  aria-label={`Decrease ${record.name} quantity`}
+                                  onClick={() => changeModifierQuantity(line, type, record, quantity - 1)}>
+                                  <MinusIcon width={14} height={14} />
+                                </button>
+                                <span className={styles.modifierQuantity} aria-label={`${record.name} quantity ${quantity}`}>{quantity}</span>
+                                <button type="button" className={styles.modifierStep} disabled={completing || quantity >= MAX_MODIFIER_QUANTITY}
+                                  aria-label={`Increase ${record.name} quantity`}
+                                  onClick={() => changeModifierQuantity(line, type, record, quantity + 1)}>
+                                  <PlusIcon width={14} height={14} />
+                                </button>
+                              </div>
+                            </li>;
+                          })}
+                        </ul>}
                         {selected.length ? <div className={styles.selectedModifiers}>
                           {selected.map((entry, index) => <button type="button" key={entry.modifierId ?? `${entry.name}-${index}`}
                             aria-label={`Remove ${entry.name} from ${instanceLabel}`}
-                            onClick={() => picker === 'toppings'
+                            onClick={() => type === 'toppings'
                               ? onUpdateToppings(line.key, line.toppings.filter((_, i) => i !== index))
                               : onUpdateAddOns(line.key, line.addOns.filter((_, i) => i !== index))}>
-                            {entry.name} · {formatMoney(entry.price)} ×
+                            {entry.name}{modifierQuantity(entry) > 1 ? ` ×${modifierQuantity(entry)}` : ''} · {modifierTotal(entry) ? formatMoney(modifierTotal(entry)) : 'Free'} ×
                           </button>)}
                         </div> : null}
                       </>;
